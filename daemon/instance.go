@@ -38,6 +38,7 @@ type Instance struct {
 	outboundManager       adapter.OutboundManager
 	endpointManager       adapter.EndpointManager
 	logFactory            log.Factory
+	closingHooks          []func() //Plato
 }
 
 func (s *StartedService) CheckConfig(ctx context.Context, configContent string) error {
@@ -146,6 +147,7 @@ func (i *Instance) Start() error {
 }
 
 func (i *Instance) Close() error {
+	i.runClosingHooks() //Plato
 	i.cancel()
 	if i.pauseCallback != nil {
 		i.pauseManager.UnregisterCallback(i.pauseCallback)
