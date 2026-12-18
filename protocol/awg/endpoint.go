@@ -375,7 +375,8 @@ func (w *Endpoint) NewConnectionEx(ctx context.Context, conn net.Conn, source M.
 
 func (o *Endpoint) Start(stage adapter.StartStage, scope *adapter.Scope) error {
 	if stage == adapter.StartStateInitialize {
-		scope.Add(o.Close) // H: closed with the box
+		scope.Add(o.Close)      // H: closed with the box
+		o.ctx = scope.Context() //H: a lazy endpoint unloads by closing its scope; its ready check ends with it
 	}
 	switch stage {
 	case adapter.StartStateStart:
