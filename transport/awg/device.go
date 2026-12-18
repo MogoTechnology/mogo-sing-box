@@ -64,9 +64,10 @@ func NewDevice(ctx context.Context, logger logger.ContextLogger, dial network.Di
 		return newNetworkTun(opts.Address, opts.MTU) //H
 	} //H
 
+	verbose := newHVerbose(logger) //H: a failed handshake is a warning, see h_verbose.go
 	awgLogger := &device.Logger{
 		Verbosef: func(format string, args ...interface{}) {
-			logger.Debug(fmt.Sprintf(strings.ToLower(format), args...))
+			verbose.log(format, args...) //H
 		},
 		Errorf: func(format string, args ...interface{}) {
 			logger.Error(fmt.Sprintf(strings.ToLower(format), args...))

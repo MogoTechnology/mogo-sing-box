@@ -154,8 +154,10 @@ func urlTest(ctx context.Context, link string, detour N.Dialer) (t uint16, err e
 	}
 
 	start := time.Now()
+	begun := start //H: for the stage errors, see h_stage.go
 	instance, err := detour.DialContext(ctx, "tcp", M.ParseSocksaddrHostPortStr(hostname, port))
 	if err != nil {
+		err = stageError(StageDial, begun, err) //H
 		return
 	}
 	defer instance.Close()
@@ -168,7 +170,7 @@ func urlTest(ctx context.Context, link string, detour N.Dialer) (t uint16, err e
 	}
 	select {
 	case <-ctx.Done():
-		return 0, ctx.Err() //H: a bare return reported a 0 ms success
+		return 0, stageError(StageFirstRequest, begun, ctx.Err()) //H: a bare return reported a 0 ms success
 	default:
 	}
 	client := http.Client{
@@ -189,11 +191,12 @@ func urlTest(ctx context.Context, link string, detour N.Dialer) (t uint16, err e
 	defer client.CloseIdleConnections()
 	select {
 	case <-ctx.Done():
-		return 0, ctx.Err() //H: a bare return reported a 0 ms success
+		return 0, stageError(StageFirstRequest, begun, ctx.Err()) //H: a bare return reported a 0 ms success
 	default:
 	}
 	resp, err := client.Do(req.WithContext(ctx))
 	if err != nil {
+		err = stageError(StageFirstRequest, begun, err) //H
 		return
 	}
 	resp.Body.Close()
@@ -203,12 +206,13 @@ func urlTest(ctx context.Context, link string, detour N.Dialer) (t uint16, err e
 	if IsUnifiedDelayFromContext(ctx) {
 		select {
 		case <-ctx.Done():
-			return 0, ctx.Err() //H: a bare return reported the first request as the result
+			return 0, stageError(StageSecondRequest, begun, ctx.Err()) //H: a bare return reported the first request as the result
 		default:
 		}
 		second := time.Now()
 		resp, err = client.Do(req.WithContext(ctx)) //H: a cancel did not stop the second request
 		if err != nil {
+			err = stageError(StageSecondRequest, begun, err) //H
 			return
 		}
 		resp.Body.Close()

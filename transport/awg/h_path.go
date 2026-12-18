@@ -304,11 +304,13 @@ func (b *bind_adapter) setPeer(address netip.AddrPort) {
 	b.pending = false
 }
 
-// noteFailedSend counts the bytes of a send that failed, as the device does not (see status).
-func (b *bind_adapter) noteFailedSend(bufs [][]byte) {
+// noteFailedSend counts the bytes of a send that failed, as the device does not (see status), and
+// warns of it, a few times at most (see hWire.failed).
+func (b *bind_adapter) noteFailedSend(bufs [][]byte, err error) {
 	for _, buf := range bufs {
 		b.failedTx.Add(uint64(len(buf)))
 	}
+	b.wire.failed(b.logger, err)
 }
 
 // noteOpen counts the bind's opens; each after the first reports a possible path change.
