@@ -336,7 +336,7 @@ func NewOutboundMonitoring(ctx context.Context, logger log.ContextLogger, option
 		ipv6Declared:    options.IPv6Declared,            //H
 		pause:           service.FromContext[pause.Manager](ctx),
 		started:         false,
-		logger:          logger,
+		logger:          log.URLTestLogger(logger), //H: see log/h_urltest_debug.go
 		outboundManager: service.FromContext[adapter.OutboundManager](ctx),
 		endpointManager: service.FromContext[adapter.EndpointManager](ctx),
 
@@ -739,6 +739,7 @@ func (m *OutboundMonitoring) tester(parent context.Context, tag string, interim 
 		return adapter.URLTestHistory{Delay: 0}, errors.New("outbound not registered")
 	}
 
+	parent = log.ContextWithURLTestDebug(parent)     //H: the test's dials and lookups log as the test's, see log/h_urltest_debug.go
 	release := adapter.AcquireOutbound(out.outbound) //H: a lazy outbound stays over the test's connections
 	defer release()                                  //H
 	probe := m.loadBegin(out.outbound)               //H: what the test costs, see h_load.go

@@ -162,6 +162,8 @@ func TestH_WireSendFailureWarnsOnce(t *testing.T) {
 
 // The verbose lines of a failed handshake are warnings, a few at most; the rest stay debug.
 func TestH_VerboseWarnsFailedHandshakes(t *testing.T) {
+	log.URLTestDebugEnabled = false // the levels of a release build, see TestH_VerbosePromotesURLTestLines
+	t.Cleanup(func() { log.URLTestDebugEnabled = true })
 	logger, buffer := hCaptureLogger(t)
 	verbose := newHVerbose(logger)
 	verbose.log("%v - Sending handshake initiation", "peer(abcd)")
@@ -179,4 +181,30 @@ func TestH_VerboseWarnsFailedHandshakes(t *testing.T) {
 	warnings := hLines(buffer.String(), "WARN")
 	require.Len(t, warnings, 2)
 	require.Contains(t, warnings[1], "(2 more since the last warning)")
+}
+
+// A debug build promotes the verbose lines a URL test waits on (log/h_urltest_debug.go): the
+// handshakes are errors with the mark and their level, the routines and UAPI lines stay debug.
+func TestH_VerbosePromotesURLTestLines(t *testing.T) {
+	logger, buffer := hCaptureLogger(t)
+	verbose := newHVerbose(logger)
+	verbose.log("Routine: decryption worker %d - started", 1)
+	verbose.log("UAPI: Updating junk count")
+	verbose.log("%v - Sending handshake initiation", "peer(abcd)")
+	verbose.log("%s - Handshake did not complete after %d seconds, retrying (try %d)", "peer(abcd)", 5, 2)
+
+	text := buffer.String()
+	sent := hLines(text, "sending handshake initiation")
+	require.Len(t, sent, 1)
+	require.Contains(t, sent[0], "ERROR")
+	require.Contains(t, sent[0], log.URLTestDebugMark+"[debug]")
+	failed := hLines(text, "handshake did not complete")
+	require.Len(t, failed, 1)
+	require.Contains(t, failed[0], log.URLTestDebugMark+"[warn]")
+	for _, quiet := range []string{"routine: decryption worker", "uapi: updating junk count"} {
+		lines := hLines(text, quiet)
+		require.Len(t, lines, 1)
+		require.NotContains(t, lines[0], log.URLTestDebugMark)
+		require.Contains(t, lines[0], "DEBUG")
+	}
 }

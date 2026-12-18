@@ -178,6 +178,7 @@ type observableLogger struct {
 
 func (l *observableLogger) Log(ctx context.Context, level Level, args []any) {
 	level = OverrideLevelFromContext(level, ctx)
+	level, args = urlTestDebugPromote(ctx, level, args) //H: see h_urltest_debug.go
 	platformWriters := l.loadPlatformWriters()
 	if level > l.level && len(platformWriters) == 0 && !l.needObservable {
 		return

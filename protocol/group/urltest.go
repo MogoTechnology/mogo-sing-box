@@ -59,7 +59,7 @@ func NewURLTest(ctx context.Context, router adapter.Router, logger log.ContextLo
 		Adapter:                      outbound.NewAdapter(C.TypeURLTest, tag, []string{N.NetworkTCP, N.NetworkUDP}, options.Outbounds),
 		ctx:                          ctx,
 		outbound:                     service.FromContext[adapter.OutboundManager](ctx),
-		logger:                       logger,
+		logger:                       log.URLTestLogger(logger), //H: see log/h_urltest_debug.go
 		tags:                         options.Outbounds,
 		link:                         options.URL,
 		links:                        testLinks(options.URL, options.URLs),  //H

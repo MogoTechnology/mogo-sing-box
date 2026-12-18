@@ -10,6 +10,7 @@ import (
 
 	"github.com/sagernet/sing-box/adapter"
 	"github.com/sagernet/sing-box/common/dialer"
+	"github.com/sagernet/sing-box/log"
 	"github.com/sagernet/sing-box/option"
 	E "github.com/sagernet/sing/common/exceptions"
 	M "github.com/sagernet/sing/common/metadata"
@@ -135,7 +136,7 @@ func (w *Endpoint) resolvePeersLocked() (all bool, rebound bool) {
 			all = all && len(peer.current) > 0
 			continue
 		}
-		w.logger.Info("peer ", peer.domain, " is at ", resolved[0], otherAddresses(resolved, w.peers.only))
+		log.URLTestLogger(w.logger).Info("peer ", peer.domain, " is at ", resolved[0], otherAddresses(resolved, w.peers.only))
 		peer.current = resolved
 		rebound = rebound || w.peers.only
 	}

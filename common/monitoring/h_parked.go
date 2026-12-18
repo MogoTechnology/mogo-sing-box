@@ -1,6 +1,7 @@
 package monitoring
 
 import (
+	"fmt"
 	"slices"
 	"time"
 
@@ -106,12 +107,27 @@ func (m *OutboundMonitoring) TestOutbounds(tags []string, reason string) {
 		return
 	}
 	cycleID := max(m.cycleSeq.Load(), 1)
+	registry := m.reg()
+	types := make(map[string]int)
+	var groups, dropped []string
 	for _, tag := range tags {
-		if _, isGroup := m.reg().groups[tag]; isGroup {
+		if _, isGroup := registry.groups[tag]; isGroup {
+			groups = append(groups, tag)
 			continue
 		}
-		m.enqueueTask(&testTask{outboundTag: tag, cycleID: cycleID, reason: reason})
+		if state := registry.outbounds[tag]; state != nil {
+			types[state.outbound.Type()]++
+		}
+		if !m.enqueueTask(&testTask{outboundTag: tag, cycleID: cycleID, reason: reason}) {
+			dropped = append(dropped, tag)
+		}
 	}
+	// which proxies a test of several, as the app's list, asked for, by type, and those not queued
+	// (one queued or running already joins, an unknown one is not tested): a debug line, see
+	// log/h_urltest_debug.go
+	m.logger.Info("MONITORING ", len(tags), " outbounds asked for (", reason, "): types ", fmt.Sprint(types),
+		", groups skipped ", fmt.Sprint(groups), ", not queued ", fmt.Sprint(dropped), ", workers ", m.workersCount,
+		", tags ", fmt.Sprint(tags))
 }
 
 // withDetours is tags with what they go through: the detours of each, and theirs, and those of

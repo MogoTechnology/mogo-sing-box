@@ -12,6 +12,7 @@ import (
 	"github.com/amnezia-vpn/amneziawg-go/v3/device"
 
 	"github.com/sagernet/sing-box/adapter"
+	"github.com/sagernet/sing-box/log" //H
 	"github.com/sagernet/sing/common/exceptions"
 	E "github.com/sagernet/sing/common/exceptions"
 	"github.com/sagernet/sing/common/logger"
@@ -64,22 +65,23 @@ func NewDevice(ctx context.Context, logger logger.ContextLogger, dial network.Di
 		return newNetworkTun(opts.Address, opts.MTU) //H
 	} //H
 
-	verbose := newHVerbose(logger) //H: a failed handshake is a warning, see h_verbose.go
+	verbose := newHVerbose(logger)           //H: a failed handshake is a warning, see h_verbose.go
+	debugLogger := log.URLTestLogger(logger) //H: the tunnel's lines a URL test waits on, see log/h_urltest_debug.go
 	awgLogger := &device.Logger{
 		Verbosef: func(format string, args ...interface{}) {
 			verbose.log(format, args...) //H
 		},
 		Errorf: func(format string, args ...interface{}) {
-			logger.Error(fmt.Sprintf(strings.ToLower(format), args...))
+			debugLogger.Error(fmt.Sprintf(strings.ToLower(format), args...)) //H
 		},
 	}
 
 	return &Device{
-		newTun:    newTun,                                 //H
-		bind:      newDeviceBind(ctx, logger, dial, opts), //H: a server listens on its port
+		newTun:    newTun,                                      //H
+		bind:      newDeviceBind(ctx, debugLogger, dial, opts), //H: a server listens on its port
 		logger:    awgLogger,
 		ipcConfig: ipcConfig,
-		path:      newDevicePath(ctx, logger, opts), //H
+		path:      newDevicePath(ctx, debugLogger, opts), //H
 	}, nil
 }
 

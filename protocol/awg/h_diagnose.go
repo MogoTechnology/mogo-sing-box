@@ -5,6 +5,7 @@ import (
 	"net"
 	"time"
 
+	"github.com/sagernet/sing-box/log"
 	E "github.com/sagernet/sing/common/exceptions"
 	M "github.com/sagernet/sing/common/metadata"
 )
@@ -25,7 +26,7 @@ func (w *Endpoint) logReadyCheck(begun time.Time) {
 	if w.Device == nil {
 		return
 	}
-	w.logger.Info("AWG ready check done after ", time.Since(begun).Round(time.Millisecond), " (under load: ", w.deviceReady(), "): ", w.Device.Snapshot())
+	log.URLTestLogger(w.logger).Info("AWG ready check done after ", time.Since(begun).Round(time.Millisecond), " (under load: ", w.deviceReady(), "): ", w.Device.Snapshot())
 }
 
 // resolveError is the error of the DNS lookup of a destination inside the tunnel.

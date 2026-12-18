@@ -474,7 +474,7 @@ func (l *Lazy) loadLocked() (adapter.Outbound, error) {
 	l.inner, l.scope, l.network, l.failure = created, scope, created.Network(), nil
 	l.loads++
 	l.access.Unlock()
-	l.logger.Info("lazy ", l.kind, " loaded in ", time.Since(begun).Round(time.Millisecond))
+	log.URLTestLogger(l.logger).Info("lazy ", l.kind, " loaded in ", time.Since(begun).Round(time.Millisecond))
 	return created, nil
 }
 
@@ -540,10 +540,10 @@ func (l *Lazy) unload(now bool) {
 	l.inner, l.scope = nil, nil
 	l.access.Unlock()
 	if err := scope.Close(); err != nil {
-		l.logger.Debug("lazy ", l.kind, " unloaded: ", err)
+		log.URLTestLogger(l.logger).Debug("lazy ", l.kind, " unloaded: ", err)
 		return
 	}
-	l.logger.Debug("lazy ", l.kind, " unloaded")
+	log.URLTestLogger(l.logger).Debug("lazy ", l.kind, " unloaded")
 }
 
 type lazyConn struct {

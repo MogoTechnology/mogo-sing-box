@@ -115,7 +115,7 @@ func NewEndpoint(ctx context.Context, router adapter.Router, logger log.ContextL
 		return nil, err
 	}
 
-	logger.Debug("AWG IPC config:\n", maskIpc(ipc)) //H: no keys in the log, see h_ipc_mask.go
+	log.URLTestLogger(logger).Debug("AWG IPC config:\n", maskIpc(ipc)) //H: no keys in the log, see h_ipc_mask.go
 
 	dev, err := awg.NewDevice(ctx, logger, dial, ipc, awg.DeviceOpts{
 		UseIntegratedTun: options.UseIntegratedTun,

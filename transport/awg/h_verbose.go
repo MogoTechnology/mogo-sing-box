@@ -6,6 +6,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/sagernet/sing-box/log"
 	"github.com/sagernet/sing/common/logger"
 )
 
@@ -25,31 +26,36 @@ var hVerboseWarnings = []string{
 // warnings, a few at most.
 type hVerbose struct {
 	logger     logger.ContextLogger
-	warnedAt   atomic.Int64 // UnixNano of the last warning; 0 for none
+	debug      logger.ContextLogger // the lines a URL test waits on, see log/h_urltest_debug.go
+	warnedAt   atomic.Int64         // UnixNano of the last warning; 0 for none
 	suppressed atomic.Uint64
 }
 
 func newHVerbose(logger logger.ContextLogger) *hVerbose {
-	return &hVerbose{logger: logger}
+	return &hVerbose{logger: logger, debug: log.URLTestLogger(logger)}
 }
 
 func (v *hVerbose) log(format string, args ...any) {
 	message := fmt.Sprintf(strings.ToLower(format), args...)
+	debug := v.logger
+	if log.URLTestDebugVerbose(format) {
+		debug = v.debug
+	}
 	if !hVerboseWarns(format) {
-		v.logger.Debug(message)
+		debug.Debug(message)
 		return
 	}
 	now := time.Now().UnixNano()
 	last := v.warnedAt.Load()
 	if (last != 0 && now-last < int64(hVerboseWarnEvery)) || !v.warnedAt.CompareAndSwap(last, now) {
 		v.suppressed.Add(1)
-		v.logger.Debug(message)
+		debug.Debug(message)
 		return
 	}
 	if suppressed := v.suppressed.Swap(0); suppressed > 0 {
 		message = fmt.Sprint(message, " (", suppressed, " more since the last warning)")
 	}
-	v.logger.Warn(message)
+	v.debug.Warn(message)
 }
 
 func hVerboseWarns(format string) bool {
