@@ -35,6 +35,7 @@ type bind_adapter struct {
 	logger   logger.ContextLogger //H
 	pending  bool                 //H: the only peer, given by a domain, is not resolved yet
 	failedTx atomic.Uint64        //H: bytes of the sends that failed, see h_path.go
+	wire     hWire                //H: bytes on the network, see h_wire.go
 }
 
 func newBind(ctx context.Context, dial N.Dialer, peer netip.AddrPort, reserved *Reserved) conn.Bind {
@@ -59,6 +60,7 @@ func (b *bind_adapter) receive(c net.PacketConn) conn.ReceiveFunc {
 			return 0, E.Cause(err, "parse endpoint")
 		}
 
+		b.wire.rx.Add(uint64(n)) //H
 		b.reserved.clear(packets[0][:n])
 		sizes[0] = n
 		eps[0] = bindEp
@@ -143,11 +145,12 @@ func (b *bind_adapter) Send(bufs [][]byte, ep conn.Endpoint) error {
 	for _, buf := range bufs {
 		b.reserved.write(buf)
 		if _, err := conn.WriteTo(buf, udpAddr); err != nil {
-			b.noteFailedSend(bufs) //H
+			b.noteFailedSend(bufs, err) //H
 			return err
 		}
 	}
 
+	b.wire.sent(bufs) //H
 	return nil
 }
 

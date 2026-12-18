@@ -54,6 +54,7 @@ var (
 	_ adapter.OutboundWithMultiplex   = (*Lazy)(nil)
 	_ adapter.Endpoint                = (*Lazy)(nil)
 	_ adapter.HeldLazy                = (*Lazy)(nil)
+	_ adapter.OutboundDiagnostics     = (*Lazy)(nil)
 )
 
 type Lazy struct {
@@ -444,6 +445,7 @@ func (l *Lazy) loadLocked() (adapter.Outbound, error) {
 		return nil, failure
 	}
 	name := l.kind + "/" + l.typ + "[" + l.tag + "]"
+	begun := time.Now()
 	scope := adapter.NewScope(parent, l.logger)
 	created, err := l.create(l.options)
 	if err == nil {
@@ -472,7 +474,7 @@ func (l *Lazy) loadLocked() (adapter.Outbound, error) {
 	l.inner, l.scope, l.network, l.failure = created, scope, created.Network(), nil
 	l.loads++
 	l.access.Unlock()
-	l.logger.Debug("lazy ", l.kind, " loaded")
+	l.logger.Info("lazy ", l.kind, " loaded in ", time.Since(begun).Round(time.Millisecond))
 	return created, nil
 }
 
@@ -590,4 +592,31 @@ func (c *lazyPacketConn) WriterReplaceable() bool {
 
 func (c *lazyPacketConn) Upstream() any {
 	return c.NetPacketConn
+}
+
+// Diagnose is the real outbound's (adapter.OutboundDiagnostics), when it is loaded; nothing is
+// loaded for it.
+func (l *Lazy) Diagnose() string {
+	inner, release := l.use()
+	if inner == nil {
+		return "not loaded"
+	}
+	defer release()
+	if diagnostics, isDiagnostics := inner.(adapter.OutboundDiagnostics); isDiagnostics {
+		return diagnostics.Diagnose()
+	}
+	return ""
+}
+
+// WireBytes is the real outbound's (adapter.OutboundDiagnostics), when it is loaded.
+func (l *Lazy) WireBytes() (tx, rx uint64, ok bool) {
+	inner, release := l.use()
+	if inner == nil {
+		return 0, 0, false
+	}
+	defer release()
+	if diagnostics, isDiagnostics := inner.(adapter.OutboundDiagnostics); isDiagnostics {
+		return diagnostics.WireBytes()
+	}
+	return 0, 0, false
 }

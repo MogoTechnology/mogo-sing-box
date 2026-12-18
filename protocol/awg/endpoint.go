@@ -304,13 +304,15 @@ func (e *Endpoint) DialContext(ctx context.Context, network string, destination 
 	if destination.IsFqdn() {
 		destinationAddresses, err := e.dnsRouter.Lookup(ctx, destination.Fqdn, adapter.DNSQueryOptions{})
 		if err != nil {
-			return nil, err
+			return nil, resolveError(destination, err) //H: see h_diagnose.go
 		}
-		return N.DialSerial(ctx, e.Device, network, destination, destinationAddresses)
+		conn, err := N.DialSerial(ctx, e.Device, network, destination, destinationAddresses) //H
+		return dialError(destination, conn, err)                                             //H
 	} else if !destination.Addr.IsValid() {
 		return nil, E.New("invalid destination: ", destination)
 	}
-	return e.Device.DialContext(ctx, network, destination)
+	conn, err := e.Device.DialContext(ctx, network, destination) //H
+	return dialError(destination, conn, err)                     //H
 }
 
 // ListenPacketWithDestination answers the address a domain resolved to, so the router maps it
@@ -391,6 +393,7 @@ func (o *Endpoint) Start(stage adapter.StartStage, scope *adapter.Scope) error {
 }
 
 func (w *Endpoint) readyChecker() {
+	begun := time.Now() //H
 	for i := 0; i < 10; i++ {
 		if w.deviceReady() {
 			break
@@ -401,6 +404,7 @@ func (w *Endpoint) readyChecker() {
 		case <-time.After(time.Second):
 		}
 	}
+	w.logReadyCheck(begun) //H
 	w.started = true
 	if m := monitoring.Get(w.ctx); m != nil {
 		m.TestNow(w.Tag())

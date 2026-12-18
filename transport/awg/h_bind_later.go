@@ -203,7 +203,9 @@ func (b *bind_adapter) adopt(open *hBindOpen, address netip.Addr, dialed net.Pac
 	b.mutex.Unlock()
 	for _, packet := range held {
 		if time.Since(packet.at) < hHeldFor {
-			dialed.WriteTo(packet.buffer.Bytes(), packet.addr)
+			if _, err := dialed.WriteTo(packet.buffer.Bytes(), packet.addr); err == nil {
+				b.wire.tx.Add(uint64(packet.buffer.Len()))
+			}
 		}
 		packet.buffer.Release()
 	}

@@ -95,6 +95,7 @@ type OutboundMonitoring struct {
 	onDemand         []time.Duration                     // H: see option.MonitoringOptions.OnDemandTimeouts
 	parkLazy         atomic.Bool                         // H: keep top is on: the lazy outbounds not in active rest, see h_parked.go
 	keepTop          keepTopState                        // H: see h_keep_top.go
+	load             loadMeter                           // H: what the tests cost, see h_load.go
 	parkAccess       sync.Mutex                          // H: one SetActive at a time
 	active           atomic.Pointer[map[string]struct{}] // H: the lazy outbounds that do not rest
 	workersCount     int
@@ -703,7 +704,7 @@ func (m *OutboundMonitoring) executeTask(task *testTask) {
 		worked := state.workedLocked()                                 //H
 		known, knownFromCache := state.history.Delay, state.from_cache //H
 		state.mu.Unlock()
-		m.logger.Info("MONITORING test ", task.outboundTag, ": ", task.reason, testKind(task, known, knownFromCache))       //H
+		m.logger.Info("MONITORING test ", task.outboundTag, ": ", task.reason, m.testKind(task, known, knownFromCache))     //H
 		interim := func(history adapter.URLTestHistory, tentative bool) { m.applyInterim(task, state, history, tentative) } //H
 		networkSeq := m.networkSeq.Load()
 		delay, err := m.tester(m.ctx, task.outboundTag, interim, task.staged, worked)
@@ -740,6 +741,8 @@ func (m *OutboundMonitoring) tester(parent context.Context, tag string, interim 
 
 	release := adapter.AcquireOutbound(out.outbound) //H: a lazy outbound stays over the test's connections
 	defer release()                                  //H
+	probe := m.loadBegin(out.outbound)               //H: what the test costs, see h_load.go
+	defer probe.end(true)                            //H: a return before its result line
 	idx := m.currentLinkIndex.Load()
 	factor := m.timeoutFactor(out.outbound) //H
 
@@ -748,11 +751,11 @@ func (m *OutboundMonitoring) tester(parent context.Context, tag string, interim 
 		err   error
 	)
 	if staged { //H
-		delay, err = m.stagedURLTest(parent, m.urls[idx], out.outbound, interim, worked)
+		delay, err = m.stagedURLTest(parent, m.urls[idx], probe.outbound(), interim, worked) //H
 	} else {
 		ctx, cancel := context.WithTimeout(parent, factor*m.urlTestTimeout) //H
 		defer cancel()
-		delay, err = urltest.URLTest(ctx, m.urls[idx], out.outbound)
+		delay, err = urltest.URLTest(ctx, m.urls[idx], probe.outbound()) //H
 	}
 
 	his := adapter.URLTestHistory{
@@ -761,7 +764,7 @@ func (m *OutboundMonitoring) tester(parent context.Context, tag string, interim 
 	}
 	if err != nil || delay >= TimeoutDelay {
 		his.Delay = TimeoutDelay
-		m.logger.Warn("MONITORING result ", tag, ": failed: ", err) //H
+		m.logger.Warn("MONITORING result ", tag, ": failed: ", err, probe.end(true), m.diagnosis(out.outbound)) //H
 		return his, err
 	}
 	select {
@@ -789,9 +792,9 @@ func (m *OutboundMonitoring) tester(parent context.Context, tag string, interim 
 		}
 	}
 	if his.IpInfo != nil {
-		m.logger.Info("MONITORING result ", tag, ": ", his.Delay, " ms, IP ", fmt.Sprint(his.IpInfo)) //H
+		m.logger.Info("MONITORING result ", tag, ": ", his.Delay, " ms, IP ", fmt.Sprint(his.IpInfo), probe.end(false)) //H
 	} else {
-		m.logger.Info("MONITORING result ", tag, ": ", his.Delay, " ms, IP unknown") //H
+		m.logger.Info("MONITORING result ", tag, ": ", his.Delay, " ms, IP unknown", probe.end(false)) //H
 	}
 	return his, nil
 }
@@ -900,6 +903,7 @@ func (m *OutboundMonitoring) enqueueTask(task *testTask) bool {
 	}
 	state.mu.Lock()
 	defer state.mu.Unlock()
+	task.markQueued() //H: see testKind
 
 	if task.priority {
 		if state.priorityQueued {
@@ -1226,6 +1230,7 @@ func (m *OutboundMonitoring) getState(tag string) *outboundState {
 type testTask struct {
 	settled     atomic.Bool // H: its result is in, or it was given up on; the other of the two is dropped
 	staged      bool        // H: asked for by a tap or a selection: tested in stages, see stagedURLTest
+	queuedAt    time.Time   // H: when it was first queued, see testKind
 	outboundTag string
 	cycleID     uint64
 	priority    bool
