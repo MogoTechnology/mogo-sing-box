@@ -118,6 +118,49 @@ through `adapter.StatusError` instead (a refused registration, a tunnel that doe
 Groups that subscribe to monitoring get one update for a burst of results, after
 `debounce_window`.
 
+### What the log says
+
+Every test logs a `MONITORING test` line when it starts, with how long it waited in the queue and
+the time it has (`timeout 5s`; a staged test logs its stages instead), and a `MONITORING result`
+line when it ends. A failed result is a warning, so it shows at the default `warn` level, and says
+where the test stopped:
+
+```
+MONITORING result 1207: failed: first request after 4.98s: context deadline exceeded | took 5.00s, payload tx=0.6KB rx=0B, wire tx=2.9KB rx=0B; state: handshake never, tunnel rx=0B tx=1.2KB, peer 192.0.2.1:51820, wire rx=0B tx=2.9KB, failed sends 0 (0B), bind opens 1, ready check done true
+```
+
+- The stage is `dial` (DNS and the TCP handshake through the outbound), `first request` (TLS and
+  the first HEAD; a tunnel's own handshake happens here too) or `second request (unified delay)`,
+  with the time since the test began.
+- After `|`: the test's time, its `payload` (the bytes of the test's own connection, inside the
+  tunnel), and, for an outbound that counts them (AmneziaWG), its `wire` bytes: the UDP bytes on
+  the network, framing, handshakes and junk packets included, which is what a test costs the
+  user's data. An outbound a group selects carries the user's traffic as well; its wire bytes are
+  marked `(shared)`.
+- `state:` is on a failed test of an outbound that can tell it (AmneziaWG): the last handshake, the
+  bytes, the peer and its bind. No keys.
+
+Tests that run together are a batch: from the first test that starts while none runs to the end of
+the last. A batch ends with one line:
+
+```
+MONITORING load: 40 tests (36 ok, 4 failed) in 12.3s, concurrency peak 4; mem 48.2MB -> 61.7MB, peak 63.0MB, available 12.1MB; go heap 21.3MB; goroutines 182 -> 410, peak 455; awg loaded peak 6; cpu 3.10s in 12.30s (25% of one core, 2 cores); wire tx=1.3MB rx=2.1MB, payload tx=48.0KB rx=220.0KB
+```
+
+- `mem` is the process's memory: `phys_footprint` on iOS and macOS, the figure the system ends a
+  network extension on; the resident size on Linux and Android. `available` is what is left before
+  the process's limit (iOS) or the cgroup's, when the system tells it.
+- `go heap` is read without stopping the world; `awg loaded peak` is the most AmneziaWG tunnels up
+  at once, a lazy one counted only when loaded.
+- `cpu` is the process's CPU time over the batch (Unix only), the traffic it carried meanwhile
+  included.
+- `wire` sums the tests' wire bytes, the shared ones left out.
+- The line is a warning when a test of the batch failed, or less than 32 MB was left: a timeout
+  then comes with what the device was like. Otherwise it is info.
+
+The memory is sampled at the start and end of a batch, at the end of each test and once a second
+while the batch lasts; nothing runs between batches.
+
 ### IP information services
 
 If `ipinfo_url` is set, it is tried first. It must return JSON like ipapi.co's, with fields such

@@ -333,6 +333,14 @@ do about it. Items marked **Required** break or misbehave until they are handled
   secrets. The app's "include configuration" option no longer adds the configuration. The app
   should stop showing an "encrypted" state for reports.
 
+- **The AWG debug log has no keys now; a URL test that fails says why.** The app may raise the
+  log level to `info` for a while to look into failed URL tests (hiddify-core's
+  `log-level-until` and `log-level-after` end it by themselves). At the default `warn` a failed
+  test already logs its stage, the tunnel's state for AmneziaWG, and the batch's memory, CPU and
+  bytes (`MONITORING load`), see [Monitoring](features/groups/monitoring.en.md#what-the-log-says).
+  To get them off a phone, the app exports them with `ExportDiagnostics` (on iOS, from the core in
+  the network extension, `inline`).
+
 ## Behaviour the app should know about
 
 - **Keep top is the core's own now, and the proxy list is always whole.** hiddify-core no longer

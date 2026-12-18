@@ -200,6 +200,23 @@ The server needs no change: it ignores the decoy, as it ignores every `i` packet
   fail. For WARP, set only the
   values that change what the client sends: `jc`, `jmin`, `jmax` and i1–i5.
 
+### Logs
+
+- At `debug` the endpoint logs its UAPI configuration with `private_key`, `preshared_key` and
+  `header_protection_key` masked as `***`. The public keys, the endpoints and the obfuscation
+  values stay, so a mismatch with the server can be seen. The level can be raised to look into a
+  tunnel without leaking its keys.
+- A handshake that does not complete (`handshake did not complete after …`, `retrying handshake
+  because we stopped hearing back …`) is a warning, at most once in 30 seconds per endpoint, with
+  the number of the ones in between; amneziawg-go's other verbose lines stay debug.
+- A send that fails on the network is a warning: the first at once, then at most one a minute, with
+  the count of them all.
+- The ready check after the start logs how long it took and the tunnel's state then (info).
+- A dial through the tunnel names the step that failed: `resolve <domain> in tunnel` or
+  `dial <destination> through tunnel`.
+- The endpoint counts the bytes it sends and receives on the network, for the URL test and a
+  failed test's `state:` (see [Monitoring](../groups/monitoring.en.md#what-the-log-says)).
+
 ## Sources and credits
 
 Parts of this feature come from these projects. Thanks to their authors.
