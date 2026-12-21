@@ -323,6 +323,7 @@ func (s *StartedService) StartOrReloadService(ctx context.Context, profileConten
 	s.startedAt = time.Now()
 	s.updateStatus(ServiceStatus_STARTED)
 	s.serviceAccess.Unlock()
+	instance.runStartedHooks() //Plato
 	runtimeDebug.FreeOSMemory()
 	return nil
 }

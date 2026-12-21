@@ -141,6 +141,7 @@ func OutboundRegistry() *outbound.Registry {
 	registerQUICOutbounds(registry)
 	registerTailcatOutbound(registry)
 	registerStubForRemovedOutbounds(registry)
+	runOutboundHooks(registry) //Plato
 
 	return registry
 }
