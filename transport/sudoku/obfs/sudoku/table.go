@@ -16,7 +16,7 @@ var (
 type Table struct {
 	EncodeTable [256][][4]byte
 	PaddingPool []byte
-	IsASCII     bool // 标记当前模式
+	IsASCII     bool // marks the current mode
 	layout      *byteLayout
 	opposite    *Table
 	hint        uint32
@@ -83,7 +83,7 @@ func newSingleDirectionTable(key string, mode string, customPattern string) (*Ta
 	}
 	t.PaddingPool = append(t.PaddingPool, layout.paddingPool...)
 
-	// 生成数独网格 (逻辑不变)
+	// Generate the Sudoku grids (logic unchanged)
 	allGrids := GenerateAllGrids()
 	h := sha256.New()
 	h.Write([]byte(key))
@@ -96,7 +96,7 @@ func newSingleDirectionTable(key string, mode string, customPattern string) (*Ta
 		shuffledGrids[i], shuffledGrids[j] = shuffledGrids[j], shuffledGrids[i]
 	})
 
-	// 预计算组合
+	// Precompute combinations
 	var combinations [][]int
 	var combine func(int, int, []int)
 	combine = func(s, k int, c []int) {
@@ -120,7 +120,7 @@ func newSingleDirectionTable(key string, mode string, customPattern string) (*Ta
 		}
 	}
 
-	// 构建映射表
+	// Build the mapping table
 	for byteVal := 0; byteVal < 256; byteVal++ {
 		targetGrid := shuffledGrids[byteVal]
 		for _, positions := range combinations {
@@ -129,7 +129,7 @@ func newSingleDirectionTable(key string, mode string, customPattern string) (*Ta
 				hints[i] = uint8(pos)<<2 | (targetGrid[pos] - 1)
 			}
 
-			// 唯一确定才可作为 puzzle
+			// Only a uniquely decodable set can be a puzzle
 			if _, ok := t.decodeHints(hints[0], hints[1], hints[2], hints[3]); !ok {
 				continue
 			}
